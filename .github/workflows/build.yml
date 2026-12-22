@@ -1,0 +1,61 @@
+name: APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: |
+          mkdir www
+          cat > package.json <<'END'
+          {"name":"sozdaraja","version":"1.0.0","dependencies":{"@capacitor/android":"^8.0.0","@capacitor/core":"^8.0.0"},"devDependencies":{"@capacitor/cli":"^8.0.0"}}
+          END
+          cat > capacitor.config.json <<'END'
+          {"appId":"uz.sozdaraja.app","appName":"So‘z darajasi","webDir":"www"}
+          END
+          cat > www/index.html <<'END'
+          <!doctype html><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <body style="font:18px/1.6 sans-serif;padding:40px 16px">
+          <h1>So‘z darajasi</h1>
+          <input id="q" placeholder="Inglizcha yoki o‘zbekcha so‘z" style="width:100%;font:inherit;padding:12px;box-sizing:border-box">
+          <p id="out" style="white-space:pre-line"></p>
+          <script>
+          const data=`apple|olma|A1|a round fruit
+          book|kitob|A1|pages held together in a cover
+          water|suv|A1|the clear liquid that people drink
+          school|maktab|A1|a place where children learn
+          friend|do‘st|A1|a person you know well and like
+          happy|baxtli|A1|feeling pleased
+          house|uy|A1|a building where people live
+          work|ish|A1|a job or activity that needs effort
+          travel|sayohat qilmoq|A2|to go from one place to another
+          weather|ob-havo|A2|how hot, cold, wet or dry it is outside
+          dangerous|xavfli|A2|likely to cause harm
+          improve|yaxshilamoq|A2|to make something better
+          decision|qaror|B1|a choice you make after thinking
+          environment|atrof-muhit|B1|the natural world around us
+          experience|tajriba|B1|knowledge you get from doing things
+          opportunity|imkoniyat|B1|a chance to do something
+          achieve|erishmoq|B1|to succeed after effort
+          significant|muhim|B2|important enough to be noticed
+          reliable|ishonchli|B2|able to be trusted
+          consequence|oqibat|B2|a result of an action
+          inevitable|muqarrar|C1|certain to happen
+          ubiquitous|hamma joyda uchraydigan|C2|seeming to be everywhere`.split("\n").map(r=>r.trim().split("|"));
+          const n=s=>s.trim().toLowerCase().replace(/['’ʻ`]/g,"‘");
+          q.oninput=()=>{const t=n(q.value),w=data.find(w=>w[0]===t||w[1]===t);
+          out.textContent=!t?"":w?`${w[0]}\nMa’nosi: ${w[1]}\nDefinition: ${w[3]}\nCEFR (taxminiy): ${w[2]}`:"Bu so‘z hozircha lug‘atda yo‘q."};
+          </script>
+          END
+          npm install
+          npx cap add android
+          npx cap sync
+          cd android && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
