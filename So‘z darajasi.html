@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>So‘z darajasi</title>
+<meta name="claude:search" content="A dictionary app in Uzbek. Type a word and get its English meaning, definition, example, CEFR level and approximate IELTS band.">
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#152238;--soft:#56647a;--line:#cdd6e3;--acc:#1f5fbf;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111a2a;--card:#1a253a;--ink:#eaf0fa;--soft:#a3b1c9;--line:#32415d;--acc:#86b4ff;--on:#10192a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111a2a;--card:#1a253a;--ink:#eaf0fa;--soft:#a3b1c9;--line:#32415d;--acc:#86b4ff;--on:#10192a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:28px 18px}
+h1{margin:0 0 16px;font:700 28px Georgia,serif}
+.row{display:flex;gap:8px}
+input,button{font:inherit;border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+input{flex:1;min-width:0;background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+#status{color:var(--soft);min-height:1.5em}
+#result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;overflow-wrap:anywhere}
+#word{margin:0;font:700 34px Georgia,serif}
+.sub{color:var(--soft);margin:0 0 16px}
+h2{font-size:14px;color:var(--soft);margin:16px 0 2px}
+p{margin:0}
+#scale{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+#scale span{text-align:center;padding:8px 0;border:1px solid var(--line);border-radius:6px}
+#scale .on{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>So‘z darajasi</h1>
+<div class="row">
+<input id="q" placeholder="So‘z yozing (inglizcha yoki o‘zbekcha)" maxlength="60" autocomplete="off" aria-label="So‘z">
+<button id="go">Qidirish</button>
+</div>
+<p id="status" role="status"></p>
+<section id="result" hidden>
+<p id="word"></p>
+<p class="sub" id="info"></p>
+<h2>O‘zbekcha ma’nosi</h2><p id="uz"></p>
+<h2>Definition</h2><p id="def"></p>
+<h2>Example</h2><p id="ex"></p>
+<h2>CEFR darajasi</h2>
+<div id="scale"><span>A1</span><span>A2</span><span>B1</span><span>B2</span><span>C1</span><span>C2</span></div>
+<h2>Taxminiy IELTS band</h2><p id="ielts"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let sample=null,busy=false;
+const ready=(window.claude?claude.use("sample"):Promise.resolve(null)).then(s=>sample=s).catch(()=>{});
+async function search(){
+  const word=$("q").value.trim();
+  if(!word||busy)return;
+  busy=true;$("go").disabled=true;$("result").hidden=true;$("status").textContent="Qidirilmoqda…";
+  try{
+    await ready;
+    if(!sample){$("status").textContent="Bu yerda qidiruv ishlamayapti. Sahifani Claude’ga kirgan holda oching.";return}
+    const r=await sample.json(`You are a learner's dictionary. The input word (English or Uzbek) is: ${JSON.stringify(word)}. If Uzbek, pick the most common English equivalent. Reply with JSON only: {"found":boolean,"word":"English word","pos":"part of speech","ipa":"/.../","uzbek":"meaning in Uzbek (Latin script)","definition":"simple English definition","example":"English sentence","cefr":"A1|A2|B1|B2|C1|C2","ielts":"approximate band range where this word is typical"}. If it is not a real word, set found to false.`);
+    if(!r||!r.found){$("status").textContent="Bunday so‘z topilmadi. Yozilishini tekshiring.";return}
+    for(const [id,v] of [["word",r.word],["info",[r.pos,r.ipa].filter(Boolean).join("  ")],["uz",r.uzbek],["def",r.definition],["ex",r.example],["ielts",r.ielts]])$(id).textContent=v||"";
+    for(const s of $("scale").children)s.className=s.textContent===r.cefr?"on":"";
+    $("result").hidden=false;$("status").textContent="";
+  }catch(e){
+    $("status").textContent=e&&e.code==="rate_limited"?"So‘rovlar ko‘payib ketdi. Birozdan keyin urinib ko‘ring.":e&&e.code==="not_granted"?"Qidirish uchun Claude’dan foydalanishga ruxsat kerak.":"So‘zni olib bo‘lmadi. Qayta urinib ko‘ring.";
+  }finally{busy=false;$("go").disabled=false}
+}
+$("go").onclick=search;
+$("q").onkeydown=e=>{if(e.key==="Enter")search()};
+</script>
+</body>
+</html>
